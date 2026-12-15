@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crancky Fx</title>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;background:#0b1220;color:#fff}
+header{padding:16px;background:#111c33;display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:22px;font-weight:bold;color:#00e676}
+.balance{font-size:14px}
+.balance b{color:#00e676;font-size:18px}
+main{padding:16px;max-width:520px;margin:auto}
+.card{background:#16233f;padding:18px;border-radius:16px;margin-bottom:16px}
+.price{font-size:34px;font-weight:bold;margin:8px 0}
+.small{color:#9fb3d9;font-size:13px}
+button{width:100%;padding:15px;border:0;border-radius:12px;font-size:16px;font-weight:bold;cursor:pointer}
+.deposit{background:#00c853;color:#fff}
+.trade{display:flex;gap:12px}
+.up{background:#00c853;color:#fff}
+.down{background:#ff1744;color:#fff}
+input{width:100%;padding:14px;margin:8px 0 14px;border-radius:10px;border:1px solid #334; font-size:16px}
+#msg{margin-top:12px;color:#ffd54f;line-height:1.5}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Crancky Fx</div>
+  <div class="balance">Balance<br><b>KSh <span id="bal">0</span></b></div>
+</header>
+
+<main>
+  <div class="card">
+    <div class="small">EUR/USD</div>
+    <div class="price" id="price">1.0850</div>
+    <div class="small">Demo trading chart</div>
+    <br>
+    <div class="trade">
+      <button class="up" onclick="trade('UP')">▲ UP</button>
+      <button class="down" onclick="trade('DOWN')">▼ DOWN</button>
+    </div>
+    <div id="tradeMsg"></div>
+  </div>
+
+  <div class="card">
+    <h3>Deposit na M-Pesa</h3>
+    <label>Namba ya simu</label>
+    <input id="phone" placeholder="0712345678" inputmode="tel">
+    <label>Amount (KSh)</label>
+    <input id="amount" placeholder="100" inputmode="numeric">
+    <button class="deposit" onclick="deposit()">DEPOSIT</button>
+    <div id="msg"></div>
+  </div>
+</main>
+
+<script>
+let price = 1.0850;
+setInterval(() => {
+  price += (Math.random() - 0.5) * 0.0012;
+  document.getElementById('price').textContent = price.toFixed(4);
+}, 1000);
+
+function trade(dir){
+  document.getElementById('tradeMsg').textContent =
+    'Umechagua ' + dir + '. Weka deposit kwanza ku-trade na pesa halisi.';
+}
+
+async function deposit(){
+  const phone = document.getElementById('phone').value.trim();
+  const amount = document.getElementById('amount').value.trim();
+  const msg = document.getElementById('msg');
+
+  if(!phone || !amount){
+    msg.textContent = 'Weka namba ya simu na amount.';
+    return;
+  }
+
+  msg.textContent = 'Inatuma STK Push...';
+
+  try{
+    const r = await fetch('/api/deposit', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({phone, amount})
+    });
+    const data = await r.json();
+
+    if(!r.ok){
+      msg.textContent = data.error || 'Imeshindikana, jaribu tena.';
+      return;
+    }
+
+    msg.textContent = 'STK Push imetumwa. Weka M-Pesa PIN kwa simu yako.';
+    checkStatus(data.checkoutId, Number(amount));
+  }catch(e){
+    msg.textContent = 'Network error, jaribu tena.';
+  }
+}
+
+async function checkStatus(id, amount){
+  for(let i=0;i<20;i++){
+    await new Promise(r=>setTimeout(r,3000));
+    const r = await fetch('/api/status/' + id);
+    const data = await r.json();
+    if(data.status === 'success'){
+      document.getElementById('bal').textContent = amount;
+      document.getElementById('msg').textContent = 'Deposit imefanikiwa ✅';
+      return;
+    }
+    if(data.status === 'failed'){
+      document.getElementById('msg').textContent = 'Malipo hayakukamilika.';
+      return;
+    }
+  }
+}
+</script>
+</body>
+</html>
